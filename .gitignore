@@ -1,0 +1,45 @@
+# --- secrets: never commit ---------------------------------------------
+.env
+.env.*
+!.env.example
+*.session
+*.session-journal
+token.pickle
+token.json
+credentials.json
+config/*
+!config/.gitkeep
+cookies/
+
+# --- runtime data -------------------------------------------------------
+/downloads/
+/temp/
+/tmp/
+/sessions/
+/logs/
+/data/
+*.log
+# user font uploads (the bundled fonts/ folder is kept)
+/font_cache/
+
+# --- Python / tooling ---------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# --- editors / OS -------------------------------------------------------
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# --- release working files ----------------------------------------------
+/FileForge_Bot_Promo.mp4

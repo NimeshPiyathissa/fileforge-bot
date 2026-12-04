@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (ruff + shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ruff
+        run: |
+          pip install ruff
+          ruff check bot tests scripts --select F,E9,B
+      - name: shellcheck
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q shellcheck
+          shellcheck --version
+          find . -name '*.sh' -not -path './.venv/*' -print0 | xargs -0 shellcheck -x
+
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: System packages (ffmpeg with libass, mediainfo, fonts)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ffmpeg mediainfo aria2 fonts-noto-core libraqm0
+          ffmpeg -hide_banner -version | head -n1
+      - name: Python packages
+        run: pip install -r requirements-dev.txt
+      - name: pytest
+        env:
+          BOT_NO_DOTENV: "1"
+        run: pytest -q
+
+  installer:
+    name: Installer (${{ matrix.image }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:20.04", arch: x86_64, runner: ubuntu-latest }
+          - { image: "ubuntu:22.04", arch: x86_64, runner: ubuntu-latest }
+          - { image: "ubuntu:24.04", arch: x86_64, runner: ubuntu-latest }
+          - { image: "debian:11", arch: x86_64, runner: ubuntu-latest }
+          - { image: "debian:12", arch: x86_64, runner: ubuntu-latest }
+          - { image: "ubuntu:22.04", arch: arm64, runner: ubuntu-24.04-arm }
+          - { image: "debian:12", arch: arm64, runner: ubuntu-24.04-arm }
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Branch for the installer to clone
+        run: git checkout -B ci-installer-test
+      - name: install.sh in a clean ${{ matrix.image }} container (non-interactive, fake token)
+        run: |
+          docker run --rm --network host -e FF_TEST_BRANCH=ci-installer-test \
+            -v "$GITHUB_WORKSPACE:/src" "${{ matrix.image }}" \
+            bash /src/.github/ci/test-installer.sh /src --mongo-check

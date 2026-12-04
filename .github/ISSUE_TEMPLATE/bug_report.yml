@@ -1,0 +1,62 @@
+name: 🐞 Bug report
+description: Something in FileForge doesn't work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Never paste your BOT_TOKEN, API_HASH, PREMIUM_SESSION, MONGO_URI or cookies.**
+        Security problems go to the private form in SECURITY.md instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: "I sent a TikTok link with /social and the caption was missing…"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. /start → 📥 Downloader
+        2. send https://…
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is FileForge installed?
+      options:
+        - VPS installer (install.sh)
+        - Docker Compose
+        - Windows (run.bat)
+        - Manual (python -m bot)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `fileforge version` (or the git commit)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Ubuntu 24.04 arm64
+  - type: textarea
+    id: doctor
+    attributes:
+      label: fileforge doctor output
+      description: VPS installs only. It masks secrets, but double-check before posting.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The relevant lines from `fileforge logs` or `logs/bot.log`. Remove anything private.
+      render: text

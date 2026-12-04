@@ -1,0 +1,35 @@
+name: ✨ Feature request
+description: Suggest a new tool or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe the problem or the use case, not only the solution.
+      placeholder: "I often need to … but today I have to …"
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: How should it work in the bot?
+      description: Commands, buttons, settings — a rough mock-up of the screen helps a lot.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Rename
+        - Video Editor
+        - Downloader / Social / Google Drive / Bulk
+        - Fonts & Sinhala text
+        - Installer / fileforge command
+        - Other
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Checks
+      options:
+        - label: This is not about circumventing DRM or downloading content I have no rights to.
+          required: true

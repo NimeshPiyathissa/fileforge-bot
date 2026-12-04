@@ -1,0 +1,59 @@
+# FileForge — © Nimesh Piyathissa
+services:
+  bot-api:
+    image: aiogram/telegram-bot-api:latest
+    restart: unless-stopped
+    environment:
+      TELEGRAM_API_ID: ${API_ID}
+      TELEGRAM_API_HASH: ${API_HASH}
+      TELEGRAM_LOCAL: "1"          # --local: large files, absolute file paths
+      TELEGRAM_STAT: "1"           # stats page on :8082 (used for the Engine label)
+    volumes:
+      - bot-api-data:/var/lib/telegram-bot-api
+    expose:
+      - "8081"
+      - "8082"
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    expose:
+      - "27017"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    profiles: ["redis"]
+    expose:
+      - "6379"
+
+  bot:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - bot-api
+      - mongo
+    env_file: .env
+    environment:
+      USE_LOCAL_BOT_API: "true"
+      BOT_API_URL: http://bot-api:8081
+      BOT_API_STAT_URL: http://bot-api:8082
+      MONGO_URI: mongodb://mongo:27017
+      DOWNLOAD_DIR: /app/downloads
+      SESSION_DIR: /app/sessions
+      LOG_FILE: /app/logs/bot.log
+    volumes:
+      # same mount path as the bot-api container so local-mode file paths resolve
+      - bot-api-data:/var/lib/telegram-bot-api:ro
+      - ./data/downloads:/app/downloads
+      - ./data/sessions:/app/sessions
+      - ./data/logs:/app/logs
+      - ./config:/app/config:ro   # rclone.conf, Google credentials
+      - ./fonts:/app/fonts:ro     # bot fonts (add TTF/OTF files without rebuilding)
+      - ./data/font_cache:/app/font_cache   # fonts uploaded by users
+
+volumes:
+  bot-api-data:
+  mongo-data:

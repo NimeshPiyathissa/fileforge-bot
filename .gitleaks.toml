@@ -1,0 +1,10 @@
+# gitleaks config: the default rules, minus the obviously fake credentials used by the tests.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake test credentials (never real secrets)"
+regexes = [
+  '''0123456789abcdef0123456789abcdef''',
+  '''123456789:A{35}''',
+]
