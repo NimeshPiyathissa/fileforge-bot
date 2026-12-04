@@ -66,8 +66,8 @@ The first public release. FileForge is free for everyone: no plans, payments or 
   `/update_ytdlp`.
 
 #### Install & operations
-- **One-command VPS installer** (`install.sh`) for Ubuntu 20.04/22.04/24.04 and Debian 11/12 (x86_64, arm64):
-  pre-flight checks, ffmpeg with libass, Python 3.11+, optional local Bot API server and MongoDB, interactive and
+- **One-command VPS installer** (`install.sh`) for Ubuntu 20.04/22.04/24.04 and Debian 12 (x86_64, arm64):
+  pre-flight checks, ffmpeg with libass, Python 3.12, optional local Bot API server and MongoDB, interactive and
   validated configuration, systemd service, logrotate and a health check.
 - `fileforge` management command: start/stop/restart/status, logs, update with automatic rollback, config,
   backup/restore, doctor, version, uninstall.

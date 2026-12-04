@@ -134,13 +134,13 @@ Every screen, button and tool is described in the **[User & Feature Guide](docs/
 
 ## ⚡ Quick install (VPS)
 
-On a fresh **Ubuntu 20.04 / 22.04 / 24.04** or **Debian 11 / 12** server (x86_64 or arm64):
+On a fresh **Ubuntu 20.04 / 22.04 / 24.04** or **Debian 12** server (x86_64 or arm64):
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/NimeshPiyathissa/fileforge-bot/main/install.sh)
 ```
 
-The installer checks the server, installs everything (ffmpeg with libass, Python 3.11+, rclone, fonts…), asks for
+The installer checks the server, installs everything (ffmpeg with libass, Python 3.12, rclone, fonts…), asks for
 your settings, validates them live, creates a `systemd` service and waits until the bot answers. Re-running it is
 safe: it offers **Update / Reinstall / Cancel**. From a clone: `sudo bash install.sh` (`--help` lists every option).
 
@@ -195,7 +195,7 @@ Other flags: `--bot-api none|docker|source`, `--mongo docker|apt`, `--swap yes|n
 
 | | Minimum | Recommended |
 |---|---|---|
-| OS | Ubuntu 20.04+, Debian 11+ (x86_64 / arm64) · Windows 10/11 with `run.bat` | Ubuntu 24.04 |
+| OS | Ubuntu 20.04+, Debian 12 (x86_64 / arm64) · Windows 10/11 with `run.bat` | Ubuntu 24.04 |
 | CPU | 1 vCPU | 2+ vCPU for video editing |
 | RAM | 1 GB (the installer offers a 2 GB swap file) | 2 GB+ |
 | Disk | 10 GB free | 20 GB+ for 4 GB files (download + output) |
@@ -218,7 +218,7 @@ Other flags: `--bot-api none|docker|source`, `--mongo docker|apt`, `--swap yes|n
 ```bash
 sudo apt install -y git python3 python3-venv ffmpeg mediainfo aria2 p7zip-full fonts-noto-core libraqm0
 git clone https://github.com/NimeshPiyathissa/fileforge-bot.git && cd fileforge-bot
-python3 -m venv .venv && . .venv/bin/activate      # needs Python 3.11+
+python3 -m venv .venv && . .venv/bin/activate      # Python 3.12+ (or a current 3.11; Debian 12's 3.11.2 is too old)
 pip install -r requirements.txt
 cp .env.example .env && nano .env                  # BOT_TOKEN, API_ID, API_HASH, OWNER_IDS, MONGO_URI
 python -m bot

@@ -84,8 +84,12 @@ pass "fileforge command"
 grep -q '^Restart=always$' /etc/systemd/system/fileforge.service || fail "unit without Restart=always"
 grep -q "^ExecStart=$DIR/.venv/bin/python -m bot$" /etc/systemd/system/fileforge.service || fail "bad ExecStart"
 if command -v systemd-analyze >/dev/null 2>&1; then
-	systemd-analyze verify /etc/systemd/system/fileforge.service 2>&1 | grep -v -E 'Failed to (prepare|connect)|not running|bus' | tee /tmp/verify.txt
-	if grep -qi 'error\|unknown' /tmp/verify.txt; then fail "systemd unit has errors"; fi
+	verify=$(systemd-analyze verify /etc/systemd/system/fileforge.service 2>&1 || true)
+	echo "$verify"
+	# containers without systemd print bus/connection noise; only real unit-file problems fail the test
+	if grep -E 'Unknown (key|section)|Invalid|bad-setting|Failed to parse|Missing' <<<"$verify" >/dev/null; then
+		fail "systemd unit has errors"
+	fi
 fi
 [[ -f /etc/logrotate.d/fileforge ]] || fail "logrotate config missing"
 logrotate -d /etc/logrotate.d/fileforge >/dev/null 2>&1 || fail "logrotate config is invalid"

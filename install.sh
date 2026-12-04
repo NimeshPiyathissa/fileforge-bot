@@ -347,12 +347,15 @@ preflight() {
 	# shellcheck source=/dev/null
 	OS_CODENAME=$(. /etc/os-release && printf '%s' "${VERSION_CODENAME:-}")
 	case "$OS_ID:$OS_VER" in
-	ubuntu:20.04 | ubuntu:22.04 | ubuntu:24.04 | debian:11 | debian:12) ;;
+	ubuntu:20.04 | ubuntu:22.04 | ubuntu:24.04 | debian:12) ;;
+	debian:11)
+		die "Debian 11 reached end of life in August 2026 and its package mirrors are gone. Upgrade to Debian 12 (or use Ubuntu 24.04) and run the installer again."
+		;;
 	*)
 		if [[ -n ${FF_ALLOW_UNSUPPORTED:-} ]]; then
 			warn "Unsupported system $OS_ID $OS_VER — continuing because FF_ALLOW_UNSUPPORTED is set."
 		else
-			die "Unsupported system: ${OS_ID:-unknown} ${OS_VER:-}. FileForge supports Ubuntu 20.04/22.04/24.04 and Debian 11/12."
+			die "Unsupported system: ${OS_ID:-unknown} ${OS_VER:-}. FileForge supports Ubuntu 20.04/22.04/24.04 and Debian 12."
 		fi
 		;;
 	esac
@@ -596,18 +599,19 @@ install_rclone() {
 }
 
 PY_BIN=""
-python_ok() { "$1" -c 'import sys, ensurepip; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; }
+# 3.12+: early 3.11 releases (Debian 12 ships 3.11.2) have a typing bug that breaks current pydantic/aiogram
+python_ok() { "$1" -c 'import sys, ensurepip; sys.exit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1; }
 
 install_python() {
 	local c
-	for c in python3.13 python3.12 python3.11 python3; do
+	for c in python3.13 python3.12 python3; do
 		if has "$c" && python_ok "$(command -v "$c")"; then
 			PY_BIN=$(command -v "$c")
 			ok "Python $("$PY_BIN" -c 'import platform; print(platform.python_version())') ($PY_BIN)"
 			return 0
 		fi
 	done
-	info "$OS_ID $OS_VER has Python $(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null || echo '?'); FileForge needs 3.11+"
+	info "$OS_ID $OS_VER has Python $(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null || echo '?'); FileForge uses 3.12+ here"
 	run "Installing Python 3.12 (uv standalone build in $PY_DIR)" install_uv_python
 	PY_BIN=$(cat "$PY_DIR/.python-path")
 	python_ok "$PY_BIN" || die "Python 3.12 could not be installed."

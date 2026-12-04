@@ -70,7 +70,6 @@ jobs:
           - { image: "ubuntu:20.04", arch: x86_64, runner: ubuntu-latest }
           - { image: "ubuntu:22.04", arch: x86_64, runner: ubuntu-latest }
           - { image: "ubuntu:24.04", arch: x86_64, runner: ubuntu-latest }
-          - { image: "debian:11", arch: x86_64, runner: ubuntu-latest }
           - { image: "debian:12", arch: x86_64, runner: ubuntu-latest }
           - { image: "ubuntu:22.04", arch: arm64, runner: ubuntu-24.04-arm }
           - { image: "debian:12", arch: arm64, runner: ubuntu-24.04-arm }
