@@ -108,6 +108,8 @@ def status_data(queue: QueueManager) -> dict:
         "disk": disk.percent,
         "disk_used": format_size(disk.used),
         "disk_total": format_size(disk.total),
+        "disk_free": format_size(disk.free),
+        "disk_low": bool(config.min_free_disk and disk.free < config.min_free_disk),
         "uptime": format_time(time.time() - STARTED),
         "active": len(queue.active),
         "queued": len(queue.queued),

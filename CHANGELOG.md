@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-04
+
+### Added
+- **Automatic disk cleanup**, so a VPS never fills up:
+  - at every start-up, leftovers of crashed tasks in `downloads/` and `temp/` are deleted (folders of tasks that
+    resume are kept);
+  - every 30 minutes, files older than `CLEANUP_MAX_AGE_HOURS` (default 6) that no queued or running task needs are
+    deleted;
+  - with a local Bot API server, a `systemd` timer deletes the files it downloaded more than an hour ago (its own
+    database is never touched).
+- **Disk guard:** below `MIN_FREE_DISK_GB` (default 3) free, new tasks are refused with a clear message and the
+  owners get a Telegram notice (at most once an hour).
+- `fileforge clean`: manual cleanup that shows the space freed.
+- Free space in `/status` (with "new tasks paused" when the guard is active); disk usage of downloads, temp, logs
+  and the Bot API files in `fileforge doctor`.
+- `TEMP_DIR` (default `temp`): every temporary file of the bot goes there, so the cleaner sees it.
+- `install.sh --upgrade-system`, run automatically by `fileforge update`, refreshes the service files, cleanup timer
+  and `fileforge` command of existing installs.
+
 ## [1.0.0] - 2026-12-04
 
 The first public release. FileForge is free for everyone: no plans, payments or subscriptions.
@@ -81,5 +100,6 @@ The first public release. FileForge is free for everyone: no plans, payments or 
 - SSRF guard on every download redirect; restricted unpickler for user `token.pickle` uploads.
 - `.env` written with mode 600 for a dedicated `fileforge` service user; code stays owned by root.
 
-[Unreleased]: https://github.com/NimeshPiyathissa/fileforge-bot/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/NimeshPiyathissa/fileforge-bot/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/NimeshPiyathissa/fileforge-bot/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/NimeshPiyathissa/fileforge-bot/releases/tag/v1.0.0

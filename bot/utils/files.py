@@ -21,6 +21,16 @@ def _make_writable(func, path, _exc) -> None:
         pass
 
 
+def remove_tree_sync(path: str | Path) -> bool:
+    """One synchronous attempt (the background cleaner runs in a thread). Returns True when it is gone."""
+    path = Path(path)
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_make_writable)
+    else:  # pragma: no cover
+        shutil.rmtree(path, onerror=_make_writable)
+    return not path.exists()
+
+
 async def remove_tree(path: str | Path, attempts: int = 6, delay: float = 0.5) -> bool:
     """Delete a folder, retrying while files are still locked. Returns True when it is gone."""
     path = Path(path)

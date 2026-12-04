@@ -55,7 +55,7 @@ grep -q "^DEFAULT_UPLOAD=Telegram$" "$DIR/.env" || fail "DEFAULT_UPLOAD not writ
 grep -qE '^ENCRYPTION_KEY=[A-Za-z0-9_-]{43}=$' "$DIR/.env" || fail "ENCRYPTION_KEY not generated"
 [[ $(grep -c '^BOT_TOKEN=' "$DIR/.env") == 1 ]] || fail "BOT_TOKEN duplicated after the second run"
 pass ".env values (token, owner, cloud Bot API, generated ENCRYPTION_KEY, no duplicates)"
-for d in downloads sessions logs config font_cache; do
+for d in downloads temp sessions logs config font_cache; do
 	[[ $(stat -c '%U' "$DIR/$d") == fileforge ]] || fail "$d is not owned by fileforge"
 done
 [[ $(stat -c '%U' "$DIR/bot") == root ]] || fail "code should stay owned by root"
@@ -99,6 +99,21 @@ pass "systemd unit + logrotate config"
 fileforge backup
 ls /opt/fileforge-backups/fileforge-*.tar.gz >/dev/null
 pass "fileforge backup"
+
+# disk cleanup: a leftover folder of a crashed task disappears with `fileforge clean`
+mkdir -p "$DIR/downloads/crashed-task/out"
+head -c 2000000 /dev/zero >"$DIR/downloads/crashed-task/out/left.bin"
+touch -d '7 hours ago' "$DIR/downloads/crashed-task/out/left.bin" "$DIR/downloads/crashed-task/out" \
+	"$DIR/downloads/crashed-task"
+fileforge clean
+[[ ! -e $DIR/downloads/crashed-task ]] || fail "fileforge clean left the crashed task folder"
+pass "fileforge clean"
+
+# what `fileforge update` runs on existing installs (through the migrations, as root)
+bash "$DIR/install.sh" --upgrade-system
+grep -q '^FF_INSTALLER_VERSION=' /etc/fileforge/fileforge.conf || fail "conf not updated"
+[[ ! -e /etc/systemd/system/fileforge-botapi-clean.timer ]] || fail "cloud mode must not install the Bot API cleanup timer"
+pass "install.sh --upgrade-system"
 
 # --- smoke start: fake token, in-memory DB -> migrations run, Telegram answers Unauthorized ------------------
 out=$(cd "$DIR" && timeout 120 runuser -u fileforge -- env MONGO_URI=memory:// HOME=/var/lib/fileforge \

@@ -28,6 +28,18 @@ On start-up a one-time migration removes old plan / subscription data, the daily
 
 ---
 
+## Disk housekeeping
+
+- At every start-up, leftovers of crashed tasks in `DOWNLOAD_DIR` and `TEMP_DIR` are deleted; folders of tasks that
+  resume are kept.
+- Every 30 minutes, files older than `CLEANUP_MAX_AGE_HOURS` (default 6 hours) that don't belong to a queued or
+  running task are deleted. A folder still being written to never counts as old.
+- Below `MIN_FREE_DISK_GB` (default 3 GB) free, new tasks are refused with "The server is almost out of disk
+  space…", and the owners get a notice at most once an hour. `/status` shows the free space and "new tasks paused".
+- With a local Bot API server, the installer adds a `systemd` timer that deletes the files the server downloaded
+  more than an hour ago. Its own database files are one folder higher and are never touched.
+- On a VPS install, `fileforge clean` frees leftovers immediately and `fileforge doctor` shows what uses the disk.
+
 ## Video Editor
 
 You can open the editor in three ways:

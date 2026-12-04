@@ -91,6 +91,13 @@ class Config:
     download_dir: Path = field(default_factory=lambda: Path(os.getenv("DOWNLOAD_DIR", "downloads")).resolve())
     session_dir: Path = field(default_factory=lambda: Path(os.getenv("SESSION_DIR", "sessions")).resolve())
     log_file: Path = field(default_factory=lambda: Path(os.getenv("LOG_FILE", "logs/bot.log")).resolve())
+    temp_dir: Path = field(default_factory=lambda: Path(os.getenv("TEMP_DIR", "temp")).resolve())
+
+    # --- Disk housekeeping ---------------------------------------------------
+    # files in DOWNLOAD_DIR / TEMP_DIR older than this that no task needs are deleted (every 30 minutes)
+    cleanup_max_age: float = field(default_factory=lambda: max(0.25, _float("CLEANUP_MAX_AGE_HOURS", 6.0)) * 3600)
+    # below this much free space new tasks are refused and the owners are told (0 = off)
+    min_free_disk: int = field(default_factory=lambda: int(max(0.0, _float("MIN_FREE_DISK_GB", 3.0)) * GB))
 
     # --- Uploads ------------------------------------------------------------
     default_upload: str = field(default_factory=lambda: os.getenv("DEFAULT_UPLOAD", "Telegram").strip())
@@ -112,7 +119,7 @@ class Config:
     resume_tasks: bool = field(default_factory=lambda: _bool("RESUME_TASKS", True))
     rate_limit_per_minute: int = field(default_factory=lambda: _int("RATE_LIMIT_PER_MINUTE", 40))
     progress_interval: float = field(default_factory=lambda: _float("PROGRESS_INTERVAL", 3.0))
-    bot_version: str = field(default_factory=lambda: os.getenv("BOT_VERSION", "1.0.0").strip())
+    bot_version: str = field(default_factory=lambda: os.getenv("BOT_VERSION", "1.0.1").strip())
 
     # --- Video editor ---------------------------------------------------------
     max_encodes: int = field(default_factory=lambda: _int("MAX_ENCODES", 1))

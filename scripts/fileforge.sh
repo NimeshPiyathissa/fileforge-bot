@@ -35,6 +35,7 @@ fileforge — manage your FileForge bot
   fileforge config [KEY]        change settings (all of them, or one key such as BOT_TOKEN)
   fileforge backup              .env, sessions, tokens and fonts -> /opt/fileforge-backups/
   fileforge restore <file>      restore a backup made by `fileforge backup`
+  fileforge clean               delete leftover downloads/temp files now and show the space freed
   fileforge doctor              check ffmpeg/libass, MongoDB, the token, disk and the service
   fileforge version             versions of FileForge and its tools
   fileforge uninstall           remove FileForge (asks first, can keep a backup)
@@ -324,9 +325,19 @@ cmd_doctor() {
 		problems=$((problems + 1))
 	fi
 	# resources
-	local free_gb mem swap
+	local free_gb mem swap min_gb
 	free_gb=$(df -Pk "$DIR" | awk 'NR == 2 {print int($4 / 1024 / 1024)}')
-	if ((free_gb < 10)); then warn "Only ${free_gb} GB free disk (4 GB files need ~10 GB)"; else ok "Disk: ${free_gb} GB free"; fi
+	min_gb=$(env_get MIN_FREE_DISK_GB)
+	min_gb=${min_gb:-3}
+	if awk -v f="$free_gb" -v m="$min_gb" 'BEGIN {exit !(f < m)}'; then
+		bad "Only ${free_gb} GB free — below MIN_FREE_DISK_GB (${min_gb}), new tasks are refused. Run: fileforge clean"
+		problems=$((problems + 1))
+	elif ((free_gb < 10)); then
+		warn "Only ${free_gb} GB free disk (4 GB files need ~10 GB)"
+	else
+		ok "Disk: ${free_gb} GB free (new tasks pause below ${min_gb} GB)"
+	fi
+	disk_report
 	mem=$(awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo)
 	swap=$(awk '/^SwapTotal:/ {print int($2 / 1024)}' /proc/meminfo)
 	if ((mem < 1000 && swap < 1000)); then warn "RAM ${mem} MB, swap ${swap} MB — add swap for video editing"; else ok "Memory: ${mem} MB RAM, ${swap} MB swap"; fi
@@ -337,6 +348,41 @@ cmd_doctor() {
 		printf '%s✖ %d problem(s) found.%s See the README → Troubleshooting.\n' "$RED$BOLD" "$problems" "$RESET"
 		exit 1
 	fi
+}
+
+bot_api_dir() { # the local Bot API server's files directory, when one is used
+	if [[ ${FF_BOT_API:-none} != none && -d /var/lib/telegram-bot-api ]]; then printf '/var/lib/telegram-bot-api'; fi
+}
+
+disk_report() {
+	local d size
+	for d in downloads temp logs; do
+		if [[ -d $DIR/$d ]]; then
+			size=$(du -sh "$DIR/$d" 2>/dev/null | cut -f1)
+			info "$d/: ${size:-0}"
+		fi
+	done
+	d=$(bot_api_dir)
+	if [[ -n $d ]]; then
+		info "Bot API server files: $(du -sh "$d" 2>/dev/null | cut -f1)"
+		if systemctl is-active --quiet fileforge-botapi-clean.timer 2>/dev/null; then
+			ok "Bot API cleanup timer is active"
+		else
+			warn "Bot API cleanup timer is not active (fileforge update installs it)"
+		fi
+	fi
+}
+
+cmd_clean() {
+	load_conf
+	local before after api
+	before=$(df -Pk "$DIR" | awk 'NR == 2 {print $4}')
+	printf '%sCleaning leftover files%s (tasks that are queued or running are kept)\n' "$BOLD" "$RESET"
+	api=$(bot_api_dir)
+	(cd "$DIR" && "$VPY" -m bot.services.disk clean ${api:+--bot-api-dir "$api"}) | sed 's/^/  /'
+	after=$(df -Pk "$DIR" | awk 'NR == 2 {print $4}')
+	ok "Freed $((after > before ? (after - before) / 1024 : 0)) MB on the disk — now $((after / 1024 / 1024)) GB free"
+	disk_report
 }
 
 cmd_version() {
@@ -409,6 +455,7 @@ main() {
 	update) cmd_update ;;
 	config) cmd_config "$@" ;;
 	backup) cmd_backup ;;
+	clean) cmd_clean ;;
 	restore) cmd_restore "$@" ;;
 	doctor) cmd_doctor ;;
 	version | --version | -v) cmd_version ;;

@@ -41,6 +41,27 @@ async def _main() -> None:
     finally:
         await db.close()
     log.info("Migrations are up to date")
+    upgrade_system_files()
+
+
+def upgrade_system_files() -> None:
+    """Installs made by install.sh: `fileforge update` runs this module as root, so new versions can also refresh
+    their systemd units, cleanup timer and `fileforge` command (install.sh --upgrade-system). A failure here is only
+    a warning: the bot itself is already up to date."""
+    import os
+    import subprocess
+    from pathlib import Path
+
+    installer = Path(__file__).resolve().parents[2] / "install.sh"
+    if os.name == "nt" or os.geteuid() != 0 or not Path("/etc/fileforge/fileforge.conf").exists():
+        return
+    if not installer.exists():
+        return
+    res = subprocess.run(["bash", str(installer), "--upgrade-system"], capture_output=True, text=True)
+    if res.returncode == 0:
+        log.info(res.stdout.strip().splitlines()[-1] if res.stdout.strip() else "System files refreshed")
+    else:
+        log.warning("Could not refresh the system files: %s", (res.stderr or res.stdout).strip()[-400:])
 
 
 if __name__ == "__main__":

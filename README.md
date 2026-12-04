@@ -299,6 +299,7 @@ All settings live in `.env` (template: [`.env.example`](.env.example)). After th
 | `DOWNLOAD_DIR` | | `downloads` | Working folder for tasks |
 | `SESSION_DIR` | | `sessions` | Pyrofork session files |
 | `LOG_FILE` | | `logs/bot.log` | Rotates itself at 5 MB |
+| `TEMP_DIR` | | `temp` | Temporary files (fonts, cookies, previews); cleaned like `DOWNLOAD_DIR` |
 
 </details>
 
@@ -331,7 +332,19 @@ All settings live in `.env` (template: [`.env.example`](.env.example)). After th
 | `RESUME_TASKS` | | `true` | Re-queue unfinished tasks after a restart |
 | `RATE_LIMIT_PER_MINUTE` | | `40` | Messages per user per minute |
 | `PROGRESS_INTERVAL` | | `3` | Seconds between progress-card edits |
-| `BOT_VERSION` | | `1.0.0` | Shown in `/status` |
+| `BOT_VERSION` | | `1.0.1` | Shown in `/status` |
+
+</details>
+
+<details open>
+<summary><b>Disk housekeeping</b></summary>
+
+| Variable | Required | Default | Description |
+|---|:---:|---|---|
+| `CLEANUP_MAX_AGE_HOURS` | | `6` | Every 30 minutes, files in `DOWNLOAD_DIR` / `TEMP_DIR` older than this that no queued or running task needs are deleted |
+| `MIN_FREE_DISK_GB` | | `3` | Below this much free space new tasks are refused and the owners get a notice (`0` = off) |
+
+Leftovers of crashed tasks are also deleted at every start-up (folders of tasks that resume are kept). With a local Bot API server, a `systemd` timer deletes the files it downloaded more than an hour ago.
 
 </details>
 
@@ -405,7 +418,8 @@ The installer adds the `fileforge` command:
 | `fileforge config [KEY]` | Re-run the settings questions for all values or one key |
 | `fileforge backup` | `.env`, sessions, tokens and fonts → `/opt/fileforge-backups/fileforge-<date>.tar.gz` |
 | `fileforge restore <file>` | Restore a backup (makes a safety backup first) |
-| `fileforge doctor` | Checks ffmpeg/libass, MongoDB, the token, disk, memory and the service |
+| `fileforge clean` | Deletes leftover downloads/temp files now (queued and running tasks are kept) and shows the space freed |
+| `fileforge doctor` | Checks ffmpeg/libass, MongoDB, the token, disk usage, memory and the service |
 | `fileforge version` | FileForge, Python, yt-dlp, aiogram and ffmpeg versions |
 | `fileforge uninstall` | Removes everything after confirmation, optionally keeping a backup |
 
@@ -415,6 +429,7 @@ The installer adds the `fileforge` command:
 
 ```bash
 fileforge update          # also updates yt-dlp; on failure the previous version is restored automatically
+fileforge clean           # delete leftover files now and show the space freed
 fileforge backup          # before big changes; the archive holds secrets — keep it private
 fileforge uninstall       # asks first; system packages (ffmpeg, Python, Docker) stay installed
 ```
@@ -513,6 +528,16 @@ Encoding needs memory. Add swap (`sudo bash install.sh --swap yes` on a small VP
 
 Use the `bash <(curl …)` form from [Quick install](#quick-install) in an SSH session — not `curl … | bash` from
 a script. For automation use `--non-interactive` with environment variables or `--env-file`.
+</details>
+
+<details>
+<summary><b>"The server is almost out of disk space" / the disk fills up</b></summary>
+
+FileForge cleans up by itself: leftovers of crashed tasks at every start, files older than `CLEANUP_MAX_AGE_HOURS`
+every 30 minutes, and the local Bot API server's files after an hour. When free space still drops below
+`MIN_FREE_DISK_GB`, new tasks are refused and you get a Telegram notice. Run `fileforge clean` to free leftovers now,
+`fileforge doctor` to see what uses the disk (downloads, temp, logs, Bot API files), and lower
+`CLEANUP_MAX_AGE_HOURS` or `MAX_FILE_SIZE` on small disks.
 </details>
 
 <details>

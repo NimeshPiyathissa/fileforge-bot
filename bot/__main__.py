@@ -63,6 +63,9 @@ async def main() -> None:
         raise SystemExit("USE_LOCAL_BOT_API=false needs API_ID and API_HASH: "
                          "Pyrofork moves the files (the cloud Bot API is limited to 20MB/50MB)")
     config.download_dir.mkdir(parents=True, exist_ok=True)
+    from bot.services import disk
+
+    disk.setup_temp_dir()
 
     db = create_database(config.mongo_uri, config.mongo_db)
     await db.connect()
@@ -122,6 +125,15 @@ async def main() -> None:
             if await clients.bot() is None:
                 log.error("Pyrofork could not start - files over 20MB (download) / 50MB (upload) will fail. "
                           "Check API_ID, API_HASH and that the pyrofork package is installed.")
+        # leftovers of crashed tasks go before anything starts; folders of resuming tasks stay
+        resuming = [str(d.get("_id")) for d in await db.pending_tasks()] if config.resume_tasks else []
+        await asyncio.to_thread(disk.startup_cleanup, resuming)
+        disk.attach(bot)
+        from bot.utils.helpers import spawn
+
+        spawn(disk.cleanup_loop(lambda: list(queue.tasks)), "disk-cleanup")
+        if disk.low_space():
+            log.warning("Low disk space: %s free", disk.format_size(disk.free_bytes()))
         await queue.resume()
         log.info("Started @%s", me.username)
 

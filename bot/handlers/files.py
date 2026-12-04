@@ -35,7 +35,12 @@ MERGE_TIMEOUT = 300
 # ----------------------------------------------------------------------------
 async def limit_error(db: BaseDatabase, queue: QueueManager, uid: int, size: int) -> str | None:
     """The message explaining why a new task can't start (task count or file size), or None."""
+    from bot.services import disk
+
     limits = user_limits.current()
+    full = disk.guard_error()
+    if full:
+        return full
     running = queue.count(uid)
     if running >= limits.max_tasks:
         return T.TASK_LIMIT.format(n=running, max=limits.max_tasks)

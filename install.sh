@@ -9,7 +9,7 @@
 # =============================================================================
 set -Eeuo pipefail
 
-FF_VERSION="1.0.0"
+FF_VERSION="1.0.1"
 DEFAULT_REPO="https://github.com/NimeshPiyathissa/fileforge-bot.git"
 RAW_URL="https://raw.githubusercontent.com/NimeshPiyathissa/fileforge-bot/main/install.sh"
 DEFAULT_BRANCH="main"
@@ -39,6 +39,7 @@ SWAP_ARG=""
 LOGOUT_ARG=0
 RECONFIGURE=0
 RECONF_KEY=""
+UPGRADE_SYSTEM=0
 ORIG_ARGS=("$@")
 
 usage() {
@@ -60,6 +61,8 @@ Usage: sudo bash install.sh [options]
   --skip-telegram-check     don't contact Telegram (no token / channel checks, no health check)
   --no-start                install everything but don't start the service
   --reconfigure [KEY]       only edit the settings of an existing install (used by `fileforge config`)
+  --upgrade-system          refresh the service files, cleanup timer and `fileforge` command of an existing
+                            install (run automatically by `fileforge update`)
   -h, --help                show this help
 
 Non-interactive example:
@@ -85,6 +88,7 @@ while (($#)); do
 		RECONFIGURE=1
 		if [[ ${2:-} =~ ^[A-Z][A-Z0-9_]*$ ]]; then RECONF_KEY="$2"; shift; fi
 		;;
+	--upgrade-system) UPGRADE_SYSTEM=1 ;;
 	-h | --help) usage; exit 0 ;;
 	*) echo "Unknown option: $1 (see --help)" >&2; exit 2 ;;
 	esac
@@ -1294,6 +1298,7 @@ service_step() {
 	step "Background service"
 	write_conf
 	write_units
+	write_cleanup_timer
 	write_logrotate
 	install -m 755 "$DIR/scripts/fileforge.sh" /usr/local/bin/fileforge
 	ok "Management command installed: fileforge"
@@ -1302,6 +1307,7 @@ service_step() {
 		return 0
 	fi
 	run "Reloading systemd" systemctl daemon-reload
+	enable_cleanup_timer
 	if [[ $BOTAPI_MODE == source ]]; then
 		run "Starting telegram-bot-api" systemctl enable --now telegram-bot-api
 		systemctl restart telegram-bot-api >>"$LOG_FILE" 2>&1
@@ -1333,7 +1339,7 @@ ensure_user() {
 	chown "$SVC_USER:$SVC_USER" "$SVC_HOME"
 	chmod 750 "$SVC_HOME"
 	local d
-	for d in downloads sessions logs config font_cache; do
+	for d in downloads temp sessions logs config font_cache; do
 		mkdir -p "$DIR/$d"
 		chown -R "$SVC_USER:$SVC_USER" "$DIR/$d"
 	done
@@ -1427,6 +1433,51 @@ WantedBy=multi-user.target
 EOF
 	fi
 	ok "systemd unit: /etc/systemd/system/fileforge.service"
+}
+
+BOTAPI_CLEAN_UNIT=/etc/systemd/system/fileforge-botapi-clean
+write_cleanup_timer() {
+	if [[ $BOTAPI_MODE == none ]]; then
+		rm -f "$BOTAPI_CLEAN_UNIT.service" "$BOTAPI_CLEAN_UNIT.timer"
+		return 0
+	fi
+	# the server keeps every file it downloaded for the bot in <dir>/<bot>/<type>/; its own database (td.binlog,
+	# db.sqlite) is one level higher, so -mindepth 3 never touches it
+	cat >"$BOTAPI_CLEAN_UNIT.service" <<EOF
+# FileForge: delete files the local Bot API server downloaded more than an hour ago (written by install.sh)
+[Unit]
+Description=FileForge - clean old files of the local Telegram Bot API server
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/bin/find $BOTAPI_DATA -mindepth 3 -type f -mmin +60 -delete
+ExecStartPost=/usr/bin/find $BOTAPI_DATA -mindepth 3 -type d -empty -delete
+EOF
+	cat >"$BOTAPI_CLEAN_UNIT.timer" <<EOF
+# FileForge (written by install.sh)
+[Unit]
+Description=FileForge - clean the local Bot API server files every 30 minutes
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target
+EOF
+	ok "Cleanup timer for the Bot API server files (older than 1 hour, every 30 minutes)"
+}
+
+enable_cleanup_timer() {
+	[[ $HAS_SYSTEMD == 1 ]] || return 0
+	if [[ -f $BOTAPI_CLEAN_UNIT.timer ]]; then
+		systemctl enable --now fileforge-botapi-clean.timer >>"$LOG_FILE" 2>&1 || warn "Could not enable the cleanup timer."
+	else
+		systemctl disable --now fileforge-botapi-clean.timer >>"$LOG_FILE" 2>&1 || true
+	fi
+	return 0
 }
 
 start_botapi_docker() {
@@ -1568,8 +1619,37 @@ reconfigure_main() {
 	return 0
 }
 
+upgrade_system_main() {
+	[[ -f $CONF_FILE ]] || die "FileForge is not installed (no $CONF_FILE)."
+	# shellcheck source=/dev/null
+	. "$CONF_FILE"
+	DIR=${DIR_ARG:-$FF_DIR}
+	BOTAPI_MODE=${FF_BOT_API:-none}
+	MONGO_MODE=${FF_MONGO:-atlas}
+	[[ -d /run/systemd/system ]] && HAS_SYSTEMD=1
+	[[ -f $DIR/bot/__main__.py ]] || die "$DIR does not look like FileForge."
+	ensure_user >/dev/null
+	write_units >/dev/null
+	write_cleanup_timer >/dev/null
+	write_logrotate >/dev/null
+	install -m 755 "$DIR/scripts/fileforge.sh" /usr/local/bin/fileforge
+	sed -i "s/^FF_INSTALLER_VERSION=.*/FF_INSTALLER_VERSION=\"$FF_VERSION\"/" "$CONF_FILE"
+	# /status shows BOT_VERSION, which the installer wrote into .env
+	if [[ -f $DIR/.env ]]; then sed -i "s/^BOT_VERSION=.*/BOT_VERSION=$FF_VERSION/" "$DIR/.env"; fi
+	if [[ $HAS_SYSTEMD == 1 ]]; then
+		systemctl daemon-reload
+		enable_cleanup_timer
+	fi
+	printf 'System files are up to date (installer %s)\n' "$FF_VERSION"
+}
+
 main() {
 	reexec_as_root "$@"
+	if [[ $UPGRADE_SYSTEM == 1 ]]; then
+		: >>"$LOG_FILE" 2>/dev/null || LOG_FILE="/tmp/fileforge-install.log"
+		upgrade_system_main
+		return 0
+	fi
 	if [[ $RECONFIGURE == 1 ]]; then
 		reconfigure_main
 		return 0

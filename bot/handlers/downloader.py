@@ -593,6 +593,8 @@ async def cb_drive(cb: CallbackQuery, bot: Bot, db: BaseDatabase, queue: QueueMa
 async def _start_drive_files(bot: Bot, db: BaseDatabase, queue: QueueManager, d: DriveSelect,
                              items: list[tuple[Link, GD.DriveFile]], settings: dict) -> None:
     """Every selected file becomes a task (bulk-style); the folder path goes into the caption."""
+    if await _disk_full(bot, d.chat_id, d.message_id):
+        return
     plan = user_limits.current()
     mode = settings["dl"]["bulk_mode"] if settings["dl"]["bulk_mode"] != "Zip all" else "One by one"
     job = bulk_jobs.create(user_id=d.user_id, chat_id=d.chat_id, first_name=d.first_name, message_id=d.message_id,
@@ -664,6 +666,8 @@ async def cb_bulk(cb: CallbackQuery, bot: Bot, db: BaseDatabase, queue: QueueMan
     elif action == "x":
         bulk_jobs.jobs.pop(bid, None)
         await safe_delete(bot, chat_id, mid)
+    elif action in {"go", "rt"} and await _disk_full(bot, chat_id, mid):
+        return
     elif action == "go":
         if job.started:
             return
@@ -682,6 +686,16 @@ async def cb_bulk(cb: CallbackQuery, bot: Bot, db: BaseDatabase, queue: QueueMan
         plan = user_limits.current()
         await safe_delete(bot, chat_id, mid)
         await bulk_jobs.start(retry, plan.parallel_downloads, plan.max_tasks)
+
+
+async def _disk_full(bot: Bot, chat_id: int, reply_to: int) -> bool:
+    """Low-disk guard for buttons that start many tasks at once."""
+    from bot.services import disk
+
+    error = disk.guard_error()
+    if error:
+        await bot.send_message(chat_id, error, reply_parameters=quote(reply_to))
+    return bool(error)
 
 
 def forget_user(user_id: int) -> None:

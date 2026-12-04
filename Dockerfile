@@ -31,7 +31,7 @@ RUN python -c "from PIL import features; print('Pillow RAQM:', features.check('r
  && ffmpeg -hide_banner -filters | grep -E " (ass|subtitles) " >/dev/null
 
 RUN useradd --create-home --uid 1000 botuser \
- && mkdir -p /app/downloads /app/sessions /app/logs /app/config /app/font_cache \
+ && mkdir -p /app/downloads /app/temp /app/sessions /app/logs /app/config /app/font_cache \
  && chown -R botuser:botuser /app
 USER botuser
 

@@ -438,6 +438,14 @@ TASK_NOT_FOUND = "❌ Task not found or already finished."
 TASK_LIMIT = "❌ You already have {n}/{max} tasks running. Wait for one to finish or use /list."
 EXT_SKIPPED = "❌ Skipped: <code>.{ext}</code> files are excluded in your Extra Tools settings."
 SIZE_LIMIT = "❌ This file is {size}. The limit is {max} per file."
+DISK_FULL = ("❌ The server is almost out of disk space, so new tasks are paused for a moment. "
+             "Your file is safe in Telegram: send it again in a few minutes. The owner has been told.")
+
+
+def disk_low_owner(free: str, minimum: str) -> str:
+    return (f"⚠️ <b>Low disk space</b>\n\nOnly <b>{free}</b> is free (minimum {minimum}). New tasks are refused "
+            "until there is more room.\n\nOn the server: <code>fileforge clean</code> frees leftovers; "
+            "<code>fileforge doctor</code> shows what uses the disk.")
 CLEARED = "✅ Cleared. You can send files again."
 PLEASE_WAIT = "Please wait…"
 MENU_EXPIRED = "This menu has expired, send /start"
@@ -491,6 +499,7 @@ def status_text(d: dict) -> str:
         f"<b>CPU:</b> {d['cpu']}%\n"
         f"<b>RAM:</b> {d['ram']}%\n"
         f"<b>Disk:</b> {d['disk_used']} / {d['disk_total']} ({d['disk']}%)\n"
+        f"<b>Free Space:</b> {d['disk_free']}{' ⚠️ new tasks paused' if d.get('disk_low') else ''}\n"
         f"<b>Uptime:</b> {d['uptime']}\n"
         f"<b>Active Tasks:</b> {d['active']}\n"
         f"<b>Queued Tasks:</b> {d['queued']}\n"
